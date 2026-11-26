@@ -12,6 +12,7 @@ import { OptimizationPlanner } from '../services/OptimizationPlanner.js';
 import { JobManager } from '../services/JobManager.js';
 import { HardwareDetector } from '../services/HardwareDetector.js';
 import { MediaSourceResolver } from '../services/MediaSourceResolver.js';
+import { mediaAnalysisCache, analysisCacheKey } from '../services/MediaAnalysisCache.js';
 import { MediaJobManager, type MediaJobType, type MediaJobRecord } from '../services/MediaJobManager.js';
 import { AudioExtractor } from '../services/AudioExtractor.js';
 import { AudioConverter } from '../services/AudioConverter.js';
@@ -358,10 +359,21 @@ apiRouter.delete('/jobs/:id', async (req, res) => {
 // Analysis is expensive upstream (one click = a watch-page fetch plus Innertube
 // player calls), so it is capped per IP. When the platform itself rate-limits
 // us the resolver throws RateLimitedError, which answers 429 + Retry-After.
+//
+// The cap only meters real upstream work: a request whose result is already in
+// the server-side analysis cache (same link, or a link that normalizes to the
+// same key) is served for free and never counts against the budget. Without
+// this, normal browsing — Analyze, then Play/Preview several tracks — burned
+// through the limit in seconds and surfaced spurious 429s.
 const mediaAnalyzeRateLimit = rateLimit({
   windowMs: 60_000,
-  max: Number(process.env.MEDIA_ANALYZE_RATE_LIMIT) || 10,
+  max: Number(process.env.MEDIA_ANALYZE_RATE_LIMIT) || 30,
   label: 'media/analyze',
+  skip: (req) => {
+    const url = (req.body as { url?: unknown } | undefined)?.url;
+    if (typeof url !== 'string' || url.length === 0) return false;
+    return !!mediaAnalysisCache.get(analysisCacheKey(url));
+  },
 });
 
 apiRouter.post('/media/analyze', mediaAnalyzeRateLimit, async (req, res) => {

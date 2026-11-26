@@ -311,3 +311,78 @@ main > * {
 .no-scrollbar::-webkit-scrollbar{display:none}
 .no-scrollbar{scrollbar-width:none}
 
+/* ═══════════════════════════════════════════════════════════════════════════
+   MOBILE / REDUCED-MOTION — tame the heavy animated background
+   The desktop scene layers three 90px-blurred drifting orbs, a 3D perspective
+   grid, a rotating wireframe ring, an SVG noise overlay and backdrop-blurred
+   glass panels. On phone GPUs that combination repaints every frame and shows
+   up as flicker / "glitch" while scrolling the home screen. Small screens and
+   users who ask for reduced motion get a static, cheap-to-composite scene.
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+@media (max-width: 768px) {
+  /* Orbs: keep the soft colour but drop the per-frame blur+transform work. */
+  .bg-orb {
+    filter: blur(60px);
+    opacity: 0.12;
+    will-change: auto;
+    animation: none !important;
+  }
+
+  /* Perspective grid + wireframe ring: static (no scroll/spin repaints). */
+  .bg-grid-3d,
+  .bg-ring-3d {
+    animation: none !important;
+  }
+
+  /* The fractal-noise overlay is a full-screen SVG filter — expensive to
+     rasterize on mobile and a common source of flicker. */
+  .noise-overlay::before {
+    display: none;
+  }
+
+  /* Backdrop blur is the single costliest effect while scrolling. Use a solid
+     translucent fill instead so panels stay legible without the live blur. */
+  .glass-panel {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    background-color: rgba(10, 10, 10, 0.72);
+  }
+
+  /* Pause decorative infinite loops; keep the one-shot entrance animations. */
+  .anim-glow-pulse,
+  .anim-text-shimmer,
+  .anim-float,
+  .anim-border-glow,
+  .anim-gradient-shift,
+  .animate-pulse-soft {
+    animation: none !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bg-orb,
+  .bg-grid-3d,
+  .bg-ring-3d,
+  .anim-glow-pulse,
+  .anim-text-shimmer,
+  .anim-float,
+  .anim-border-glow,
+  .anim-gradient-shift,
+  .anim-orbit,
+  .animate-pulse-soft {
+    animation: none !important;
+  }
+
+  .anim-fade-in-up,
+  .anim-fade-in,
+  .anim-slide-left,
+  .anim-slide-right,
+  .anim-scale-in,
+  .anim-card-reveal {
+    animation-duration: 0.001ms !important;
+    animation-delay: 0ms !important;
+    opacity: 1;
+  }
+}
+

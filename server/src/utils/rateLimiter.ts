@@ -24,6 +24,12 @@ export interface RateLimitOptions {
   max: number;
   /** Label used in log lines. */
   label?: string;
+  /**
+   * Optional escape hatch: return true to bypass the limit for this request.
+   * Used by `/media/analyze` so a request that will be served from the
+   * analysis cache (no upstream platform call) never consumes the budget.
+   */
+  skip?: (req: Parameters<RequestHandler>[0]) => boolean;
 }
 
 /** Last time the store was swept of expired buckets. */
@@ -48,10 +54,17 @@ function clientKey(req: Parameters<RequestHandler>[0]): string {
 }
 
 export function rateLimit(options: RateLimitOptions): RequestHandler {
-  const { windowMs, max, label = 'rate-limit' } = options;
+  const { windowMs, max, label = 'rate-limit', skip } = options;
   const buckets = new Map<string, Bucket>();
 
   return (req, res, next) => {
+    // Cached / cheap requests (e.g. an analysis served from memory) must not
+    // burn the per-IP budget — only real upstream work is metered.
+    if (skip?.(req)) {
+      next();
+      return;
+    }
+
     const now = Date.now();
     sweep(buckets, now);
 
