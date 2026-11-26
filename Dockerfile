@@ -49,7 +49,13 @@ FROM node:22-alpine
 # ffmpeg must be present in the *production* image too — the builder stage's
 # packages are not carried over. The app prefers a system ffmpeg when one
 # exists and falls back to ffmpeg-static otherwise (see server/src/utils/binaries.ts).
-RUN apk add --no-cache ffmpeg python3
+#
+# yt-dlp is the last-resort extractor for YouTube: on datacenter IPs (Render)
+# the public Innertube audio-only streams are throttled to their first ~2 MB, so
+# music downloads only work through yt-dlp's segmented (HLS) extraction. Without
+# it the audio download has no usable source and fails. Alpine's community repo
+# ships a current yt-dlp, and the app also accepts `python -m yt_dlp`.
+RUN apk add --no-cache ffmpeg python3 yt-dlp
 
 WORKDIR /app
 

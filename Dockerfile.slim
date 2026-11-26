@@ -60,10 +60,18 @@ RUN npm run build --prefix server
 # Production stage
 FROM node:22-slim
 
+# ffmpeg + yt-dlp must be in the runtime image. yt-dlp is the last-resort
+# YouTube extractor: datacenter IPs (Render) only get the first ~2 MB of the
+# public audio-only streams, so music downloads rely on yt-dlp's segmented
+# (HLS) extraction. The distro package is frozen, so install the current
+# standalone binary (glibc) instead.
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
         ffmpeg \
         ca-certificates \
+        curl \
+    && curl -fsSL https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp -o /usr/local/bin/yt-dlp \
+    && chmod a+rx /usr/local/bin/yt-dlp \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
